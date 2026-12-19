@@ -1,0 +1,20 @@
+{
+    // F5 builds a Debug build and runs it under gdb, like pressing F5 in Visual Studio.
+    // Needs the "C/C++" extension (ms-vscode.cpptools) and gdb.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run ParticleCollision (gdb)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/ParticleCollision",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "MIMode": "gdb",
+            "preLaunchTask": "build",
+            "setupCommands": [
+                { "text": "-enable-pretty-printing", "ignoreFailures": true }
+            ]
+        }
+    ]
+}

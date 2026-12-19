@@ -251,3 +251,4 @@ _Pvt_Extensions
 freeglut/include/GL/Makefile.in
 *.in
 build/
+test-output/

@@ -43,7 +43,10 @@
 #endif
 
 #include <stdio.h>
+#include <stdlib.h>     // for strtoul
 #include <memory>
+#include <string>
+#include <vector>
 #include <algorithm>    // for generating demo data
 
 // for basic OpenGL stuff
@@ -83,6 +86,46 @@ std::shared_ptr<ShaderControllers::RenderGeometry> geometryRenderer = nullptr;
 std::shared_ptr<ShaderControllers::ParticlePolygonCollisions> particleGeometryCollisions = nullptr;
 
 const unsigned int MAX_PARTICLE_COUNT = 10000;
+
+// Optional test mode, set from the command line (see main(...)):
+//  --frames N          quit after N frames (0, the default, runs until the window closes)
+//  --screenshot FILE   with --frames, save the last frame as a binary PPM image before quitting
+unsigned int gMaxFrames = 0;
+unsigned int gFrameCount = 0;
+std::string gScreenshotPath;
+
+/*------------------------------------------------------------------------------------------------
+Description:
+    Reads the current back buffer and writes it to a binary PPM file (viewable in most image
+    viewers, and convertible with "convert out.ppm out.png").  Used by the test mode.
+Parameters:
+    filePath    Where to write the image.
+Returns:    None
+Creator:    Claude (12-19-2026)
+------------------------------------------------------------------------------------------------*/
+void SaveScreenshotPpm(const std::string &filePath)
+{
+    int width = glutGet(GLUT_WINDOW_WIDTH);
+    int height = glutGet(GLUT_WINDOW_HEIGHT);
+    std::vector<unsigned char> pixels(width * height * 3);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+
+    FILE *file = fopen(filePath.c_str(), "wb");
+    if (file == nullptr)
+    {
+        fprintf(stderr, "Could not open '%s' for the screenshot\n", filePath.c_str());
+        return;
+    }
+    fprintf(file, "P6\n%d %d\n255\n", width, height);
+    for (int row = height - 1; row >= 0; row--)
+    {
+        // OpenGL's origin is the bottom left, but PPM starts at the top left
+        fwrite(&pixels[row * width * 3], 1, width * 3, file);
+    }
+    fclose(file);
+    printf("Saved screenshot to '%s'\n", filePath.c_str());
+}
 
 
 /*------------------------------------------------------------------------------------------------
@@ -399,6 +442,28 @@ void Display()
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
     // tell the GPU to swap out the displayed buffer with the one that was just rendered
+    gFrameCount++;
+    if (gMaxFrames > 0)
+    {
+        // progress for the test scripts; if the GPU locks up, the last line says how far it got
+        if (gFrameCount % 10 == 0 || gFrameCount == 1)
+        {
+            printf("frame %u\n", gFrameCount);
+            fflush(stdout);
+        }
+
+        if (gFrameCount >= gMaxFrames)
+        {
+            if (!gScreenshotPath.empty())
+            {
+                SaveScreenshotPpm(gScreenshotPath);
+            }
+            printf("Completed %u frames\n", gFrameCount);
+            fflush(stdout);
+            glutLeaveMainLoop();
+        }
+    }
+
     glutSwapBuffers();
 
     steady_clock::time_point end = steady_clock::now();
@@ -509,6 +574,26 @@ Creator:    John Cox (2-13-2016)
 int main(int argc, char *argv[])
 {
     glutInit(&argc, argv);
+
+    // glutInit(...) removes the arguments it understands, so whatever is left is ours
+    for (int argIndex = 1; argIndex < argc; argIndex++)
+    {
+        std::string arg = argv[argIndex];
+        if (arg == "--frames" && argIndex + 1 < argc)
+        {
+            gMaxFrames = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
+        }
+        else if (arg == "--screenshot" && argIndex + 1 < argc)
+        {
+            gScreenshotPath = argv[++argIndex];
+        }
+        else
+        {
+            printf("Unknown argument '%s'\n", arg.c_str());
+            printf("Usage: %s [--frames N] [--screenshot FILE.ppm]\n", argv[0]);
+            return 1;
+        }
+    }
 
     int width = 500;
     int height = 500;

@@ -310,10 +310,12 @@ GLuint ShaderStorage::LinkShader(const std::string &programKey)
     glGetProgramiv(programId, GL_LINK_STATUS, &isLinked);
     if (isLinked == GL_FALSE)
     {
-        GLchar errLog[128];
-        GLsizei *logLen = 0;
-        glGetProgramInfoLog(programId, 128, logLen, errLog);
-        fprintf(stderr, "Program '%s' didn't link: '%s'\n", programKey.c_str(), errLog);
+        // print the whole log; the old 128-character buffer cut off the useful part
+        GLint logLength = 0;
+        glGetProgramiv(programId, GL_INFO_LOG_LENGTH, &logLength);
+        std::vector<GLchar> errLog((logLength > 0) ? logLength : 1, 0);
+        glGetProgramInfoLog(programId, (GLsizei)errLog.size(), nullptr, errLog.data());
+        fprintf(stderr, "Program '%s' didn't link: '%s'\n", programKey.c_str(), errLog.data());
         glDeleteProgram(programId);
         return 0;
     }
@@ -495,10 +497,12 @@ GLuint ShaderStorage::CompileShader(const std::string &shaderAsString, const GLe
     glGetShaderiv(shaderId, GL_COMPILE_STATUS, &isCompiled);
     if (isCompiled == GL_FALSE)
     {
-        GLchar errLog[128];
-        GLsizei *logLen = 0;
-        glGetShaderInfoLog(shaderId, 128, logLen, errLog);
-        fprintf(stderr, "shader failed: '%s'\n", errLog);
+        // print the whole log; the old 128-character buffer cut off the useful part
+        GLint logLength = 0;
+        glGetShaderiv(shaderId, GL_INFO_LOG_LENGTH, &logLength);
+        std::vector<GLchar> errLog((logLength > 0) ? logLength : 1, 0);
+        glGetShaderInfoLog(shaderId, (GLsizei)errLog.size(), nullptr, errLog.data());
+        fprintf(stderr, "shader failed: '%s'\n", errLog.data());
         glDeleteShader(shaderId);
 
         return 0;
