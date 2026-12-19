@@ -5,7 +5,7 @@
 #include "Shaders/ShaderStorage.h"
 #include "Shaders/ShaderHeaders/ComputeShaderWorkGroupSizes.comp"
 
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 
 namespace ShaderControllers

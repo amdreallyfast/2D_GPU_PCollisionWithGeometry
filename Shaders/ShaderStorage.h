@@ -6,7 +6,7 @@
 
 // usually I avoid including this in header files because it is so large, but the interested 
 // party must have access to GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, etc.
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 /*------------------------------------------------------------------------------------------------
 Description:

@@ -1,6 +1,6 @@
 #include "Include/ShaderControllers/ProfilingWaitToFinish.h"
 
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 
 namespace ShaderControllers

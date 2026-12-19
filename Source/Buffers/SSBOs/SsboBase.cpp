@@ -1,6 +1,6 @@
 #include "Include/Buffers/SSBOs/SsboBase.h"
 
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 /*------------------------------------------------------------------------------------------------
 Description:

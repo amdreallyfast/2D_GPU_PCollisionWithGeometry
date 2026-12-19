@@ -6,8 +6,10 @@
 // Build note: Also need to link opengl32.lib (unknown directory, but VS seems to know where it 
 // is, so don't put in an "Additional Library Directories" entry for it).
 // Build note: Also need to link glload/lib/glloadD.lib.
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
+#ifdef _WIN32
 #include "ThirdParty/glload/include/glload/gl_load.hpp"
+#endif
 
 // Build note: Must be included after OpenGL code (in this case, glload).
 // Build note: Also need to link freeglut/lib/freeglutD.lib.  However, the linker will try to 
@@ -16,13 +18,19 @@
 // "Preprocessor" section under "C/C++" for preprocessor definitions).
 // Build note: Also need to link winmm.lib (VS seems to know where it is, so don't put in an 
 // "Additional Library Directories" entry).
+#ifdef _WIN32
 #define FREEGLUT_STATIC
 #define _LIB
 #define FREEGLUT_LIB_PRAGMAS 0
 #include "ThirdParty/freeglut/include/GL/freeglut.h"
+#else
+#include <GL/freeglut.h>    // system package (freeglut3-dev)
+#endif
 
 // this linking approach is very useful for portable, crude, barebones demo code, but it is 
 // better to link through the project building properties
+// (Visual Studio only; the CMake build links these from CMakeLists.txt instead)
+#ifdef _MSC_VER
 #pragma comment(lib, "ThirdParty/glload/lib/glloadD.lib")
 #pragma comment(lib, "opengl32.lib")            // needed for glload::LoadFunctions()
 #pragma comment(lib, "ThirdParty/freeglut/lib/freeglutD.lib")
@@ -32,6 +40,7 @@
 
 // apparently the FreeType lib also needs a companion file, "freetype261d.pdb"
 #pragma comment (lib, "ThirdParty/freetype-2.6.1/objs/vc2010/Win32/freetype261d.lib")
+#endif
 
 #include <stdio.h>
 #include <memory>
@@ -287,7 +296,7 @@ Creator:    John Cox (1-2-2017)
 void UpdateAllTheThings()
 {
     using namespace std::chrono;
-    steady_clock::time_point start = high_resolution_clock::now();
+    steady_clock::time_point start = steady_clock::now();
     
     // just hard-code it for this demo
     float deltaTimeSec = 0.01f;
@@ -319,7 +328,7 @@ void UpdateAllTheThings()
     // got into the habbit of calling it at the end.
     glutPostRedisplay();
 
-    steady_clock::time_point end = high_resolution_clock::now();
+    steady_clock::time_point end = steady_clock::now();
     //std::cout << "UpdateAllTheThings(): " << duration_cast<milliseconds>(end - start).count() << " milliseconds" << std::endl;
 }
 
@@ -337,7 +346,7 @@ Creator:    John Cox (2-13-2016)
 void Display()
 {
     using namespace std::chrono;
-    steady_clock::time_point start = high_resolution_clock::now();
+    steady_clock::time_point start = steady_clock::now();
 
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClearDepth(1.0f);
@@ -392,7 +401,7 @@ void Display()
     // tell the GPU to swap out the displayed buffer with the one that was just rendered
     glutSwapBuffers();
 
-    steady_clock::time_point end = high_resolution_clock::now();
+    steady_clock::time_point end = steady_clock::now();
     //std::cout << "Display(): " << duration_cast<milliseconds>(end - start).count() << " milliseconds" << std::endl;
 }
 
@@ -520,8 +529,22 @@ int main(int argc, char *argv[])
     glutInitWindowPosition(300, 200);
     int window = glutCreateWindow(argv[0]);
 
+#ifdef _WIN32
     glload::LoadTest glLoadGood = glload::LoadFunctions();
     // ??check return value??
+#else
+    // core profile contexts need this or GLEW skips most of the 3.x/4.x entry points
+    glewExperimental = GL_TRUE;
+    GLenum glewStatus = glewInit();
+    glGetError();   // glewInit() can leave a harmless GL_INVALID_ENUM behind in core profile
+    if (glewStatus != GLEW_OK)
+    {
+        printf("glewInit() failed: %s\n", (const char *)glewGetErrorString(glewStatus));
+        return 1;
+    }
+    printf("OpenGL renderer: %s\n", (const char *)glGetString(GL_RENDERER));
+    printf("OpenGL version:  %s\n", (const char *)glGetString(GL_VERSION));
+#endif
 
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_CONTINUE_EXECUTION);
 
@@ -530,15 +553,31 @@ int main(int argc, char *argv[])
     // now (4-1-2017).
     int requiredMajorVersion = 4;
     int requiredMinorVersion = 5;
-    if (!glload::IsVersionGEQ(requiredMajorVersion, requiredMinorVersion))
+#ifdef _WIN32
+    int actualMajorVersion = glload::GetMajorVersion();
+    int actualMinorVersion = glload::GetMinorVersion();
+    bool versionGood = glload::IsVersionGEQ(requiredMajorVersion, requiredMinorVersion);
+#else
+    int actualMajorVersion = 0;
+    int actualMinorVersion = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &actualMajorVersion);
+    glGetIntegerv(GL_MINOR_VERSION, &actualMinorVersion);
+    bool versionGood = (actualMajorVersion > requiredMajorVersion) ||
+        (actualMajorVersion == requiredMajorVersion && actualMinorVersion >= requiredMinorVersion);
+#endif
+    if (!versionGood)
     {
         printf("Your OpenGL version is %i, %i. You must have at least OpenGL %d.%d to run this tutorial.\n",
-            glload::GetMajorVersion(), glload::GetMinorVersion(), requiredMajorVersion, requiredMinorVersion);
+            actualMajorVersion, actualMinorVersion, requiredMajorVersion, requiredMinorVersion);
         glutDestroyWindow(window);
         return 0;
     }
 
+#ifdef _WIN32
     if (glext_ARB_debug_output)
+#else
+    if (GLEW_ARB_debug_output || GLEW_KHR_debug)
+#endif
     {
         glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS_ARB);
         glDebugMessageCallback(DebugFunc, (void*)15);

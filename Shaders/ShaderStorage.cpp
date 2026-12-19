@@ -1,7 +1,7 @@
 #include "ShaderStorage.h"
 
 // for GL typedefs
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 // for making program from shader collection
 #include <string>

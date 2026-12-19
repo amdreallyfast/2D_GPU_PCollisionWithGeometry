@@ -1,6 +1,6 @@
 #include "Include/Buffers/SSBOs/VertexSsboBase.h"
 
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 #include "Include/Geometry/MyVertex.h"
 
 

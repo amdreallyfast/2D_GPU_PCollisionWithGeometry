@@ -2,7 +2,7 @@
 #include "Include/ShaderControllers/ParticlePolygonCollisions.h"
 
 #include "Shaders/ShaderStorage.h"
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 #include "Shaders/ShaderHeaders/ComputeShaderWorkGroupSizes.comp"
 #include "Shaders/ShaderHeaders/CrossShaderUniformLocations.comp"
@@ -175,16 +175,16 @@ namespace ShaderControllers
             long long durationDetectCollisions = 0;
             long long durationResolveCollisions = 0;
 
-            start = high_resolution_clock::now();
+            start = steady_clock::now();
             DetectCollisions(numWorkGroupsX);
             WaitForComputeToFinish();
-            end = high_resolution_clock::now();
+            end = steady_clock::now();
             durationDetectCollisions = duration_cast<microseconds>(end - start).count();
 
-            start = high_resolution_clock::now();
+            start = steady_clock::now();
             ResolveCollisions(numWorkGroupsX);
             WaitForComputeToFinish();
-            end = high_resolution_clock::now();
+            end = steady_clock::now();
             durationResolveCollisions = duration_cast<microseconds>(end - start).count();
 
             // report the results to file
@@ -767,7 +767,7 @@ namespace ShaderControllers
         //// verify sorted data
         //// Note: Only need to copy the first half of the buffer.  This is where the last loop of 
         //// the radix sorting algorithm put the sorting data.
-        ////start = high_resolution_clock::now();
+        ////start = steady_clock::now();
         //unsigned int startingIndexBytes = sortingDataReadOffset;
         //std::vector<SortingData> checkSortingData(_sortingDataSsbo.NumItems());
         //unsigned int bufferSizeBytes = checkSortingData.size() * sizeof(SortingData);

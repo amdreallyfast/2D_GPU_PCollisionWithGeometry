@@ -23,7 +23,7 @@ struct SortingData
     Returns:    None
     Creator:    John Cox, 5/2017
     --------------------------------------------------------------------------------------------*/
-    SortingData::SortingData() :
+    SortingData() :
         _sortingData(0),
         _preSortedIndex(0)
     {
