@@ -115,3 +115,61 @@ repo root, or resolve paths from the executable location.
 - [ ] F7: set the debugger working directory or make paths independent of it
 - [ ] Optional: internal BVH nodes whose leaves are all inactive are not marked null and keep
       stale boxes; consider fixing for performance
+- [ ] Make the app look good instead of a bare render window: e.g. an immediate-mode UI panel
+      (Dear ImGui) with live controls (particle count, emitter rate and velocity, collision
+      radius, toggles for BVH boxes / velocity vectors / normals), frame time and per-stage GPU
+      timings, nicer particle rendering (point sprites with soft edges, color by speed or
+      pressure, additive glow), resizable window with correct aspect ratio, and a dark theme
+- [ ] Decide the platform and language going forward (see "Platform options" below); write the
+      decision and reasons here before starting a port
+
+## Platform options
+
+Starting notes for the decision above. The current code is about 2017 C++ with OpenGL 4.5,
+glload and freeglut, all of which still work on Windows but are dated. The GPU algorithms
+(radix sort, Karras BVH, traversal) are portable to any API with compute shaders.
+
+### A. Stay on C++ and OpenGL, modernize
+
+- Pros: smallest change; the code and shaders mostly carry over once the bugs are fixed.
+  Swapping freeglut/glload for GLFW + glad and adding Dear ImGui gives a good-looking app
+  quickly. C++ itself is not the limit on looks; the UI library is.
+- Cons: OpenGL is frozen at 4.6 and no longer gets new features. macOS stopped at 4.1 (no
+  compute shaders), so it is Windows/Linux only. Driver quality for GL compute varies by vendor
+  (this repo already hit NVIDIA-only GLSL).
+
+### B. C++ and Vulkan
+
+- Pros: actively developed, cross-vendor, explicit control over memory and synchronization,
+  better tooling (validation layers catch bugs like missing barriers), subgroup operations
+  make the prefix scan much faster. Runs on macOS through MoltenVK.
+- Cons: a lot more code for setup (devices, pipelines, descriptor sets, explicit barriers).
+  Steepest learning curve. For 10,000 to 100,000 particles OpenGL is probably fast enough, so
+  the speed gain may not be worth the effort.
+
+### C. Rust (or C++) with wgpu / Dawn (WebGPU API, native)
+
+- Pros: one modern API that maps to Vulkan, DirectX 12 and Metal, so it runs on Windows, Linux
+  and macOS, and the same code can also target the browser. Simpler than Vulkan. Rust adds
+  memory safety and a good package manager (cargo); egui gives an easy UI.
+- Cons: a full rewrite, including the shaders (WGSL instead of GLSL). Some limits are tighter
+  than desktop GL (e.g. storage buffers per stage, no 64-bit atomics by default). Learning
+  Rust if not already familiar.
+
+### D. Web app (TypeScript + WebGPU)
+
+- Note: a web app does not mean giving up GPU compute. WebGPU has compute shaders and is
+  supported in the current versions of Chrome, Edge, Firefox and Safari.
+- Pros: easiest way to make it look good (HTML/CSS UI, or a framework) and to share it (just a
+  link, no install). Fast iteration with hot reload.
+- Cons: full rewrite to TypeScript and WGSL. Browser limits on buffer sizes and dispatch
+  timeouts, and somewhat less performance than native. Older browsers or some Linux setups may
+  lack WebGPU. Debugging GPU code in a browser is harder than with native tools.
+
+### Questions to settle
+
+- Is the goal mainly to see the original work run again (favors A), to learn a modern API
+  (B or C), or to have something polished and easy to share (C or D)?
+- Which platforms matter: Windows only, or also macOS/Linux/browser?
+- How many particles should it handle? Above roughly 100,000 the API choice starts to matter
+  more.
