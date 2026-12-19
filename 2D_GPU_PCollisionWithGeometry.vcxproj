@@ -210,6 +210,7 @@
     <ClInclude Include="Include\Geometry\MyVertex.h" />
     <ClInclude Include="Include\Geometry\PolygonFace.h" />
     <ClInclude Include="Include\OpenGlErrorHandling.h" />
+    <ClInclude Include="Include\OpenGlHeaders.h" />
     <ClInclude Include="Include\ParticleEmitters\IParticleEmitter.h" />
     <ClInclude Include="Include\ParticleEmitters\ParticleEmitterBar.h" />
     <ClInclude Include="Include\ParticleEmitters\ParticleEmitterPoint.h" />
