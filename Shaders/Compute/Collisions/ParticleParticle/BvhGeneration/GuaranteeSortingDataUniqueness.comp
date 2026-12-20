@@ -58,7 +58,9 @@ void main()
         return;
     }
 
-    AllParticleSortingData[threadIndex]._sortingData += threadIndex;
+    // Note: Only the if/else may add to the key.  An extra unconditional "+= threadIndex" here 
+    // (left over from a 2018 experiment) made inactive keys wrap around past 0xffffffff, which 
+    // unsorted the keys and corrupted the BVH (a likely cause of the GPU hangs).
     if (AllParticles[threadIndex]._isActive == 1)
     {
         AllParticleSortingData[threadIndex]._sortingData += threadIndex;

@@ -9,13 +9,38 @@ yet.
 - Last known good: 2017, on the author's laptop.
 - July 2018 (`859852c`) and September 2018 (`ada2b08`) commits edited the sorting/uniqueness
   shaders. The September commit message says it "locks up on my desktop."
-- Current `master`: expected to hang the GPU within the first frame (see F1).
+- December 2026: the Linux build (`scripts/run.sh`) froze the author's whole desktop on a real
+  GPU, so badly the machine had to be restarted.
+- After the December 20 fixes (F1, F2, F4, F8, the Mesa compile errors, and the watchdog), the
+  headless test on Mesa's software renderer runs 600 frames with no shader errors and the
+  particles and airfoil drawn correctly. Not yet re-run on a real GPU.
+- Could not reproduce the hang on the software renderer, even with the F1 bug put back, so
+  the exact trigger on real GPUs is still unconfirmed. A CPU simulation of the tree build shows
+  the F1 keys leave every leaf without a valid path to the root, and that with parent links left
+  over from earlier frames those paths turn into cycles within about 10 frames. With F4's caps,
+  no loop in the BVH shaders can run forever any more, whatever the cause.
+
+## Safety while testing on a real GPU
+
+- The program now has a **watchdog** (on by default): if no frame finishes for 10 seconds it
+  prints a message and kills itself (`--watchdog N` changes the time, `0` turns it off).
+  `--seconds N` quits normally after N seconds. Tested by planting an endless loop in a shader:
+  the program exited after 10 seconds.
+- A program can't stop a GPU job that's already stuck. Killing the process makes the driver
+  throw the job away, but whether the screen comes back depends on the driver (AMD and Intel
+  reset the GPU on their own; NVIDIA's Linux driver is the most likely to stay frozen). That's
+  why the shader loop caps (F4) matter more than the watchdog.
+- If the desktop freezes anyway: try Ctrl+Alt+F3 for a text console and run
+  `pkill -9 ParticleCollision`, or SSH in from another device. As a last resort, the SysRq
+  "REISUB" keys reboot more safely than holding the power button (if SysRq is enabled).
+- Test changes with `scripts/headless-test.sh` first. On the software renderer a hang only
+  ties up a CPU process, which the script's timeout kills.
 
 ## Findings
 
 Ranked by how likely each is to stop the program from running.
 
-### F1. Uniqueness shader is half-reverted, so the keys are unsorted (very likely the lockup)
+### F1. Uniqueness shader is half-reverted, so the keys are unsorted (fixed Dec 20)
 
 `Shaders/Compute/Collisions/ParticleParticle/BvhGeneration/GuaranteeSortingDataUniqueness.comp`
 
@@ -42,7 +67,7 @@ On Windows that trips the driver timeout (TDR), which looks like a lockup.
 
 **Fix:** delete the unconditional `+= threadIndex` line (back to the 2017 logic).
 
-### F2. Invalid GLSL array initializer (fails on non-NVIDIA drivers)
+### F2. Invalid GLSL array initializer (fails on non-NVIDIA drivers) (fixed Dec 20)
 
 `int[MAX_NUM_POTENTIAL_COLLISIONS](-1)` in
 `Shaders/Compute/Collisions/ParticleParticle/DetectParticleParticleCollisions.comp:92` and
@@ -62,12 +87,16 @@ thread. Some GPUs can read stale data. Causes wrong boxes and missed collisions,
 **Fix:** mark the BVH node buffer `coherent` in this shader and add `memoryBarrierBuffer()`
 before the `atomicAdd`.
 
-### F4. Unbounded loops turn any bad tree into a hang
+### F4. Unbounded loops turn any bad tree into a hang (fixed Dec 20)
 
 Even after F1, a bug anywhere upstream will hang the GPU instead of showing wrong output.
 
 **Fix:** cap `MergeBoundingVolumes` at e.g. 64 iterations and the detection traversal at a
 fixed number of steps. Optionally write an error flag to a buffer when a cap is hit.
+
+Done: `MergeBoundingVolumes` stops after 128 levels, the detection traversals stop after as many
+steps as there are BVH nodes, and the range search in `GenerateBinaryRadixTree` stops before its
+doubling can overflow. Both the particle and polygon versions were changed.
 
 ### F5. Shader errors are not fatal
 
@@ -93,6 +122,17 @@ Shaders, `Blender3DStuff/airfoil.obj` and `FreeSans.ttf` load relative to the wo
 directory. Running the .exe from `Debug/` fails. Set the VS debugger working directory to the
 repo root, or resolve paths from the executable location.
 
+### F8. Morton code only uses the X coordinate (fixed Dec 20)
+
+`Shaders/Compute/Collisions/PositionToMortonCode.comp` normalized `pos.x` three times instead of
+x, y and z, so Y was never scaled to [0, 1] (everything below y = 0 clamped to 0). The sort still
+worked but grouped particles badly, which makes the BVH less useful. Now normalizes each axis.
+
+### F9. Other shader errors on Mesa (AMD, Intel, software) (fixed Dec 20)
+
+- `unsigned int` is not a GLSL type (`PositionToMortonCode.comp`), now `uint`.
+- `texture2D` was removed from core GLSL (`Shaders/Render/FreeType.frag`), now `texture`.
+
 ### Checked and fine
 
 - std430 layouts match the C++ structs (`Particle` is 64 bytes, `BvhNode` uses scalars only).
@@ -104,12 +144,15 @@ repo root, or resolve paths from the executable location.
 
 ## Work list
 
-- [ ] F1: remove the extra `+= threadIndex` in `GuaranteeSortingDataUniqueness.comp`
+- [x] F1: remove the extra `+= threadIndex` in `GuaranteeSortingDataUniqueness.comp`
+- [x] Watchdog kill switch (`--watchdog`, `--seconds`)
+- [ ] Run on the real GPU again (`scripts/run.sh`); note GPU vendor and driver here
 - [ ] Build and run on a current Windows PC (Debug | Win32) with `#define DEBUG` enabled; note GPU
       vendor and driver here
-- [ ] F2: fix the array initializers
+- [x] F2: fix the array initializers
+- [x] F8, F9: Morton code axes, Mesa shader errors
 - [ ] F5: make shader compile/link errors fatal
-- [ ] F4: add iteration caps to the BVH merge and traversal loops
+- [x] F4: add iteration caps to the BVH merge and traversal loops
 - [ ] F3: add `coherent` and `memoryBarrierBuffer()` to the merge shaders
 - [ ] F6: retarget to a current VS toolset; decide whether to move to vcpkg + x64
 - [ ] F7: set the debugger working directory or make paths independent of it

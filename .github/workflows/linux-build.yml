@@ -25,10 +25,8 @@ jobs:
       - name: Show the software OpenGL driver
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a glxinfo -B
 
-      # Runs on Mesa's software renderer (llvmpipe).  Known to fail until the shader errors it
-      # reports are fixed, so it doesn't block PRs yet.  Remove continue-on-error once it passes.
+      # Runs on Mesa's software renderer (llvmpipe).
       - name: Headless run (60 frames)
-        continue-on-error: true
         run: scripts/headless-test.sh 60 600
 
       - name: Upload log and last frame

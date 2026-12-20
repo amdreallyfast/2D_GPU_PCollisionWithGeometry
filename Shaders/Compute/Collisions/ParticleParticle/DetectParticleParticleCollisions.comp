@@ -89,7 +89,7 @@ void main()
     // work with a local copy (fast memory), then write that to the 
     // PotentialParticleParticleCollisionsBuffer when finished
     int numPotentialCollisions = 0;
-    int particleIndexes[MAX_NUM_POTENTIAL_COLLISIONS] = int[MAX_NUM_POTENTIAL_COLLISIONS](-1);
+    int particleIndexes[MAX_NUM_POTENTIAL_COLLISIONS] = int[MAX_NUM_POTENTIAL_COLLISIONS](-1, -1, -1, -1, -1, -1, -1, -1);
 
     // because indices in the BVH nodes are all signed integers
     int thisLeafNodeIndex = int(threadIndex);
@@ -106,6 +106,9 @@ void main()
     // contained within the root node's bounding box, so don't bother checking for overlap with 
     // the root.
     int currentParticleNodeIndex = int(uParticleBvhNumberLeaves);
+    // Safety cap: in a valid tree each node is visited at most once, so more steps than there are 
+    // nodes means the tree is corrupt (a cycle).  Stop instead of hanging the GPU.
+    uint traversalSteps = 0;
     do
     {
         // check for overlap with node on the left
@@ -165,7 +168,7 @@ void main()
                 nodeStack[topOfStackIndex++] = rightChildIndex;
             }
         }
-    } while (currentParticleNodeIndex != -1 && topOfStackIndex < MAX_STACK_SIZE);
+    } while (currentParticleNodeIndex != -1 && topOfStackIndex < MAX_STACK_SIZE && ++traversalSteps < uParticleBvhNodeBufferSize);
 
     // copy the local version to global memory
     // Note: GLSL is nice to treat arrays as objects.  It makes copying easier.

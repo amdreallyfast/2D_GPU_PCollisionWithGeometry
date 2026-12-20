@@ -48,6 +48,10 @@
 #include <string>
 #include <vector>
 #include <algorithm>    // for generating demo data
+#include <atomic>       // for the watchdog
+#include <chrono>
+#include <cstdlib>      // for std::_Exit
+#include <thread>
 
 // for basic OpenGL stuff
 #include "Include/OpenGlErrorHandling.h"
@@ -93,6 +97,73 @@ const unsigned int MAX_PARTICLE_COUNT = 10000;
 unsigned int gMaxFrames = 0;
 unsigned int gFrameCount = 0;
 std::string gScreenshotPath;
+
+// Kill switches, also set from the command line:
+//  --watchdog N        if no frame finishes for N seconds (default 10), the program kills itself; 
+//                      0 turns this off
+//  --seconds N         quit normally after N seconds (0, the default, means no limit)
+// Note: A stuck GPU dispatch blocks the main thread inside the driver, so the main thread can't 
+// notice its own hang.  The watchdog is a separate CPU thread that watches the frame counter 
+// and ends the process from the outside.  Ending the process makes the driver throw away its 
+// GPU work, which is the best a program can do; whether the screen comes back depends on the 
+// driver.  The iteration caps in the BVH shaders are what keep a bad tree from hanging the GPU in 
+// the first place.
+unsigned int gWatchdogSeconds = 10;
+unsigned int gMaxSeconds = 0;
+std::atomic<long long> gLastProgressMs(0);
+std::chrono::steady_clock::time_point gProgramStart = std::chrono::steady_clock::now();
+
+/*------------------------------------------------------------------------------------------------
+Description:
+    Milliseconds since the program started, on a clock that never jumps.
+Parameters: None
+Returns:    See Description.
+Creator:    Claude (12-20-2026)
+------------------------------------------------------------------------------------------------*/
+long long MillisecondsSinceStart()
+{
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now() - gProgramStart).count();
+}
+
+/*------------------------------------------------------------------------------------------------
+Description:
+    Tells the watchdog that the program is still making progress.  Called after every frame and 
+    around slow startup steps.
+Parameters: None
+Returns:    None
+Creator:    Claude (12-20-2026)
+------------------------------------------------------------------------------------------------*/
+void ReportProgress()
+{
+    gLastProgressMs = MillisecondsSinceStart();
+}
+
+/*------------------------------------------------------------------------------------------------
+Description:
+    Runs on its own thread.  If no progress has been reported for gWatchdogSeconds, prints a 
+    message and ends the process immediately (no cleanup, because the main thread is stuck in 
+    the driver and normal shutdown would wait on it forever).
+Parameters: None
+Returns:    None
+Creator:    Claude (12-20-2026)
+------------------------------------------------------------------------------------------------*/
+void WatchdogThread()
+{
+    const long long limitMs = static_cast<long long>(gWatchdogSeconds) * 1000;
+    while (true)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        long long stalledMs = MillisecondsSinceStart() - gLastProgressMs;
+        if (stalledMs > limitMs)
+        {
+            fprintf(stderr, "\nWATCHDOG: no frame finished in %u seconds (last frame: %u).  "
+                "The GPU is probably stuck.  Killing the program.\n", gWatchdogSeconds, gFrameCount);
+            fflush(stderr);
+            std::_Exit(3);
+        }
+    }
+}
 
 /*------------------------------------------------------------------------------------------------
 Description:
@@ -466,6 +537,15 @@ void Display()
 
     glutSwapBuffers();
 
+    // the watchdog only needs to know that a frame got all the way through
+    ReportProgress();
+    if (gMaxSeconds > 0 && MillisecondsSinceStart() >= static_cast<long long>(gMaxSeconds) * 1000)
+    {
+        printf("Reached the %u second limit after %u frames\n", gMaxSeconds, gFrameCount);
+        fflush(stdout);
+        glutLeaveMainLoop();
+    }
+
     steady_clock::time_point end = steady_clock::now();
     //std::cout << "Display(): " << duration_cast<milliseconds>(end - start).count() << " milliseconds" << std::endl;
 }
@@ -587,10 +667,18 @@ int main(int argc, char *argv[])
         {
             gScreenshotPath = argv[++argIndex];
         }
+        else if (arg == "--watchdog" && argIndex + 1 < argc)
+        {
+            gWatchdogSeconds = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
+        }
+        else if (arg == "--seconds" && argIndex + 1 < argc)
+        {
+            gMaxSeconds = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
+        }
         else
         {
             printf("Unknown argument '%s'\n", arg.c_str());
-            printf("Usage: %s [--frames N] [--screenshot FILE.ppm]\n", argv[0]);
+            printf("Usage: %s [--frames N] [--screenshot FILE.ppm] [--watchdog SECONDS] [--seconds N]\n", argv[0]);
             return 1;
         }
     }
@@ -668,7 +756,18 @@ int main(int argc, char *argv[])
         glDebugMessageCallback(DebugFunc, (void*)15);
     }
 
+    // start the watchdog before Init(), because Init() already runs compute shaders (the 
+    // collidable polygon BVH is built there)
+    ReportProgress();
+    if (gWatchdogSeconds > 0)
+    {
+        printf("Watchdog on: the program kills itself if a frame takes over %u seconds (--watchdog 0 turns it off)\n", gWatchdogSeconds);
+        fflush(stdout);
+        std::thread(WatchdogThread).detach();
+    }
+
     Init();
+    ReportProgress();
 
     glutIdleFunc(UpdateAllTheThings);
     glutDisplayFunc(Display);

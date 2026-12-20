@@ -25,7 +25,12 @@ void main()
     // start at the leaves and merge bounding boxes up through the root
     // Note: The parent index should only be -1 at the root node.
     int nodeIndex = AllCollidablePolygonBvhNodes[threadIndex]._parentIndex;
-    while(nodeIndex != -1)
+
+    // Safety cap: a valid tree over 32-bit unique keys is far shallower than this.  If the tree 
+    // is corrupt (a parent cycle), stop instead of looping forever, which hangs the GPU.
+    const int MAX_TREE_DEPTH = 128;
+    int depth = 0;
+    while(nodeIndex != -1 && depth++ < MAX_TREE_DEPTH)
     {
         // prevent race conditions to the parent node
         // Note: This suggestion comes the source material given in main()'s comment block.  

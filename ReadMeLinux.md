@@ -22,6 +22,11 @@ Options:
 
 - `--frames N` quits after N frames.
 - `--screenshot out.ppm` saves the last frame when used with `--frames`.
+- `--watchdog N` kills the program if no frame finishes for N seconds. It's on by default at 10
+  seconds; `--watchdog 0` turns it off. This is the kill switch for GPU hangs.
+- `--seconds N` quits normally after N seconds.
+
+If the desktop freezes even so, see "Safety while testing on a real GPU" in `docs/TODO.md`.
 
 ## Debug it in VS Code (the F5 experience)
 

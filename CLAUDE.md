@@ -28,7 +28,11 @@ in this repo). This repo is the one being revived; treat GpuRadixSort only as a 
 - To get GL debug messages, uncomment `#define DEBUG` in `main.cpp` (requests a debug context;
   callback is `DebugFunc` in `Source/OpenGlErrorHandling.cpp`).
 
-There are no tests. Verification is running the program and watching it (and the console).
+On Linux, `scripts/headless-test.sh [FRAMES]` builds and runs on Mesa's software renderer and
+fails on shader errors, crashes or hangs (see `ReadMeLinux.md`). Run it after every shader
+change. Prefer it over a real GPU when trying anything risky: a GPU hang can freeze the owner's
+whole desktop. The program has a watchdog that kills it after 10 seconds without a frame
+(`--watchdog N`, 0 = off).
 
 ## Layout
 
@@ -51,6 +55,9 @@ There are no tests. Verification is running the program and watching it (and the
   `Version.comp`, so `#version` appears once.
 - Shader compile/link failures are only printed to stderr; the program keeps running with a bad
   program id. Always check the console after a change.
+- Every loop in a compute shader must have a hard upper bound. An endless loop on the GPU can
+  freeze the whole machine, and no CPU-side code can stop it.
+- GLSL must be strict core 4.4 (test on Mesa): NVIDIA accepts things AMD, Intel and Mesa reject.
 - Particle-particle and particle-polygon code are near-duplicates (`ParticleParticle/` vs
   `ParticlePolygon/` shader folders). A fix in one usually applies to the other.
 - The `.comp` files in `Shaders/ShaderHeaders/` are plain `#define` lists that are `#include`d
