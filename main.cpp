@@ -653,6 +653,12 @@ Creator:    John Cox (2-13-2016)
 ------------------------------------------------------------------------------------------------*/
 int main(int argc, char *argv[])
 {
+    // print each line as soon as it's written, even when output goes to a file or a pipe, so 
+    // that the log shows how far the program got if it hangs
+    setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);
+    setvbuf(stderr, nullptr, _IONBF, 0);
+
+    printf("Starting: creating the window and OpenGL context\n");
     glutInit(&argc, argv);
 
     // glutInit(...) removes the arguments it understands, so whatever is left is ours
@@ -766,8 +772,10 @@ int main(int argc, char *argv[])
         std::thread(WatchdogThread).detach();
     }
 
+    printf("Compiling shaders and building buffers\n");
     Init();
     ReportProgress();
+    printf("Running the simulation\n");
 
     glutIdleFunc(UpdateAllTheThings);
     glutDisplayFunc(Display);

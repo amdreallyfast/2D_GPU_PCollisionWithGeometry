@@ -38,7 +38,9 @@ call stack and watches, like Visual Studio. Ctrl+Shift+B builds without running.
 
     scripts/headless-test.sh [FRAMES] [TIMEOUT_SECONDS]
 
-It runs the program on a virtual display with Mesa's software OpenGL (llvmpipe), then writes
+It prints each step as it goes (build, a quick check that the virtual display starts, then the
+program's own output), and Ctrl+C stops it along with everything it started. It runs the program
+on a virtual display with Mesa's software OpenGL (llvmpipe), then writes
 `test-output/run.log` and `test-output/last-frame.ppm`. It fails on a build error, a shader
 compile or link error, a crash, or a timeout. A timeout usually means a GPU lockup, and the last
 `frame N` line in the log shows how far it got. Set `USE_REAL_GPU=1` to run on your own GPU
