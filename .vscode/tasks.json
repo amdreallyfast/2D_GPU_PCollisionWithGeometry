@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/build.sh",
+            "args": ["Debug"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "headless test",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/headless-test.sh",
+            "group": "test",
+            "problemMatcher": []
+        }
+    ]
+}

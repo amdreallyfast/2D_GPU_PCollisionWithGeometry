@@ -1,7 +1,7 @@
 #include "Include/ShaderControllers/ParticleParticleCollisions.h"
 
 #include "Shaders/ShaderStorage.h"
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 
 #include "Shaders/ShaderHeaders/ComputeShaderWorkGroupSizes.comp"
 #include "Shaders/ShaderHeaders/CrossShaderUniformLocations.comp"
@@ -530,7 +530,7 @@ namespace ShaderControllers
         steady_clock::time_point end;
         long long totalSortingTime = 0;
 
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         PrepareToSortParticles(numWorkGroupsX);
 
         bool writeToSecondBuffer = true;
@@ -551,7 +551,7 @@ namespace ShaderControllers
         // wherever the sorting data ended up, that is where the shader should read from
         SortParticlesUsingSortingData(numWorkGroupsX, sortingDataWriteBufferOffset);
 
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         totalSortingTime = duration_cast<microseconds>(end - start).count();
 
         // report results
@@ -611,24 +611,24 @@ namespace ShaderControllers
         long long durationMergeBoundingBoxes = 0;
 
         // prep data
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         PrepareForBinaryTree(numWorkGroupsX);
         WaitForComputeToFinish();
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         durationPrepData = duration_cast<microseconds>(end - start).count();
 
         // generate the tree
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         GenerateBinaryRadixTree(numWorkGroupsX);
         WaitForComputeToFinish();
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         durationGenerateTree = duration_cast<microseconds>(end - start).count();
 
         // populate the tree with bounding volumes to finish the BVH
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         MergeNodesIntoBvh(numWorkGroupsX);
         WaitForComputeToFinish();
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         durationMergeBoundingBoxes = duration_cast<microseconds>(end - start).count();
 
         // report results
@@ -696,16 +696,16 @@ namespace ShaderControllers
         long long durationDetectCollisions = 0;
         long long durationResolveCollisions = 0;
 
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         DetectCollisions(numWorkGroupsX);
         WaitForComputeToFinish();
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         durationDetectCollisions = duration_cast<microseconds>(end - start).count();
 
-        start = high_resolution_clock::now();
+        start = steady_clock::now();
         ResolveCollisions(numWorkGroupsX);
         WaitForComputeToFinish();
-        end = high_resolution_clock::now();
+        end = steady_clock::now();
         durationResolveCollisions = duration_cast<microseconds>(end - start).count();
 
         //unsigned int startingIndexBytes = 0;
@@ -913,7 +913,7 @@ namespace ShaderControllers
         //// verify sorted data
         //// Note: Only need to copy the first half of the buffer.  This is where the last loop of 
         //// the radix sorting algorithm put the sorting data.
-        ////start = high_resolution_clock::now();
+        ////start = steady_clock::now();
         //unsigned int startingIndexBytes = sortingDataReadOffset;
         //std::vector<SortingData> checkSortingData(_particleSortingDataSsbo.NumItems());
         //unsigned int bufferSizeBytes = checkSortingData.size() * sizeof(SortingData);

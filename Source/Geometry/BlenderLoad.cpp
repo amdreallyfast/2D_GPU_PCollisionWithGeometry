@@ -5,7 +5,7 @@ using std::cout;
 using std::endl;
 
 #include "Include/Geometry/BlenderLoad.h"
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
 #include "ThirdParty/glm/geometric.hpp"
 
 

@@ -70,7 +70,7 @@ void CODEGEN_FUNCPTR DebugFunc(GLenum source, GLenum type, GLuint id, GLenum sev
 
     //??the heck is id??
     cerr << endl << "debug message #" << debugMessageCounter++ << endl <<
-        "DebugFunc: length = " << length << ", id = " << id << ", userParam = " << (unsigned int)userParam << endl <<
+        "DebugFunc: length = " << length << ", id = " << id << ", userParam = " << (size_t)userParam << endl <<
         errorType << "from " << srcName << ",\t" << typeSeverity << " priority" << endl <<
         message << endl;
 }

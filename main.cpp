@@ -6,8 +6,10 @@
 // Build note: Also need to link opengl32.lib (unknown directory, but VS seems to know where it 
 // is, so don't put in an "Additional Library Directories" entry for it).
 // Build note: Also need to link glload/lib/glloadD.lib.
-#include "ThirdParty/glload/include/glload/gl_4_4.h"
+#include "Include/OpenGlHeaders.h"
+#ifdef _WIN32
 #include "ThirdParty/glload/include/glload/gl_load.hpp"
+#endif
 
 // Build note: Must be included after OpenGL code (in this case, glload).
 // Build note: Also need to link freeglut/lib/freeglutD.lib.  However, the linker will try to 
@@ -16,13 +18,19 @@
 // "Preprocessor" section under "C/C++" for preprocessor definitions).
 // Build note: Also need to link winmm.lib (VS seems to know where it is, so don't put in an 
 // "Additional Library Directories" entry).
+#ifdef _WIN32
 #define FREEGLUT_STATIC
 #define _LIB
 #define FREEGLUT_LIB_PRAGMAS 0
 #include "ThirdParty/freeglut/include/GL/freeglut.h"
+#else
+#include <GL/freeglut.h>    // system package (freeglut3-dev)
+#endif
 
 // this linking approach is very useful for portable, crude, barebones demo code, but it is 
 // better to link through the project building properties
+// (Visual Studio only; the CMake build links these from CMakeLists.txt instead)
+#ifdef _MSC_VER
 #pragma comment(lib, "ThirdParty/glload/lib/glloadD.lib")
 #pragma comment(lib, "opengl32.lib")            // needed for glload::LoadFunctions()
 #pragma comment(lib, "ThirdParty/freeglut/lib/freeglutD.lib")
@@ -32,9 +40,13 @@
 
 // apparently the FreeType lib also needs a companion file, "freetype261d.pdb"
 #pragma comment (lib, "ThirdParty/freetype-2.6.1/objs/vc2010/Win32/freetype261d.lib")
+#endif
 
 #include <stdio.h>
+#include <stdlib.h>     // for strtoul
 #include <memory>
+#include <string>
+#include <vector>
 #include <algorithm>    // for generating demo data
 
 // for basic OpenGL stuff
@@ -74,6 +86,46 @@ std::shared_ptr<ShaderControllers::RenderGeometry> geometryRenderer = nullptr;
 std::shared_ptr<ShaderControllers::ParticlePolygonCollisions> particleGeometryCollisions = nullptr;
 
 const unsigned int MAX_PARTICLE_COUNT = 10000;
+
+// Optional test mode, set from the command line (see main(...)):
+//  --frames N          quit after N frames (0, the default, runs until the window closes)
+//  --screenshot FILE   with --frames, save the last frame as a binary PPM image before quitting
+unsigned int gMaxFrames = 0;
+unsigned int gFrameCount = 0;
+std::string gScreenshotPath;
+
+/*------------------------------------------------------------------------------------------------
+Description:
+    Reads the current back buffer and writes it to a binary PPM file (viewable in most image
+    viewers, and convertible with "convert out.ppm out.png").  Used by the test mode.
+Parameters:
+    filePath    Where to write the image.
+Returns:    None
+Creator:    Claude (12-19-2026)
+------------------------------------------------------------------------------------------------*/
+void SaveScreenshotPpm(const std::string &filePath)
+{
+    int width = glutGet(GLUT_WINDOW_WIDTH);
+    int height = glutGet(GLUT_WINDOW_HEIGHT);
+    std::vector<unsigned char> pixels(width * height * 3);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+
+    FILE *file = fopen(filePath.c_str(), "wb");
+    if (file == nullptr)
+    {
+        fprintf(stderr, "Could not open '%s' for the screenshot\n", filePath.c_str());
+        return;
+    }
+    fprintf(file, "P6\n%d %d\n255\n", width, height);
+    for (int row = height - 1; row >= 0; row--)
+    {
+        // OpenGL's origin is the bottom left, but PPM starts at the top left
+        fwrite(&pixels[row * width * 3], 1, width * 3, file);
+    }
+    fclose(file);
+    printf("Saved screenshot to '%s'\n", filePath.c_str());
+}
 
 
 /*------------------------------------------------------------------------------------------------
@@ -287,7 +339,7 @@ Creator:    John Cox (1-2-2017)
 void UpdateAllTheThings()
 {
     using namespace std::chrono;
-    steady_clock::time_point start = high_resolution_clock::now();
+    steady_clock::time_point start = steady_clock::now();
     
     // just hard-code it for this demo
     float deltaTimeSec = 0.01f;
@@ -319,7 +371,7 @@ void UpdateAllTheThings()
     // got into the habbit of calling it at the end.
     glutPostRedisplay();
 
-    steady_clock::time_point end = high_resolution_clock::now();
+    steady_clock::time_point end = steady_clock::now();
     //std::cout << "UpdateAllTheThings(): " << duration_cast<milliseconds>(end - start).count() << " milliseconds" << std::endl;
 }
 
@@ -337,7 +389,7 @@ Creator:    John Cox (2-13-2016)
 void Display()
 {
     using namespace std::chrono;
-    steady_clock::time_point start = high_resolution_clock::now();
+    steady_clock::time_point start = steady_clock::now();
 
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClearDepth(1.0f);
@@ -390,9 +442,31 @@ void Display()
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
     // tell the GPU to swap out the displayed buffer with the one that was just rendered
+    gFrameCount++;
+    if (gMaxFrames > 0)
+    {
+        // progress for the test scripts; if the GPU locks up, the last line says how far it got
+        if (gFrameCount % 10 == 0 || gFrameCount == 1)
+        {
+            printf("frame %u\n", gFrameCount);
+            fflush(stdout);
+        }
+
+        if (gFrameCount >= gMaxFrames)
+        {
+            if (!gScreenshotPath.empty())
+            {
+                SaveScreenshotPpm(gScreenshotPath);
+            }
+            printf("Completed %u frames\n", gFrameCount);
+            fflush(stdout);
+            glutLeaveMainLoop();
+        }
+    }
+
     glutSwapBuffers();
 
-    steady_clock::time_point end = high_resolution_clock::now();
+    steady_clock::time_point end = steady_clock::now();
     //std::cout << "Display(): " << duration_cast<milliseconds>(end - start).count() << " milliseconds" << std::endl;
 }
 
@@ -501,6 +575,26 @@ int main(int argc, char *argv[])
 {
     glutInit(&argc, argv);
 
+    // glutInit(...) removes the arguments it understands, so whatever is left is ours
+    for (int argIndex = 1; argIndex < argc; argIndex++)
+    {
+        std::string arg = argv[argIndex];
+        if (arg == "--frames" && argIndex + 1 < argc)
+        {
+            gMaxFrames = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
+        }
+        else if (arg == "--screenshot" && argIndex + 1 < argc)
+        {
+            gScreenshotPath = argv[++argIndex];
+        }
+        else
+        {
+            printf("Unknown argument '%s'\n", arg.c_str());
+            printf("Usage: %s [--frames N] [--screenshot FILE.ppm]\n", argv[0]);
+            return 1;
+        }
+    }
+
     int width = 500;
     int height = 500;
     unsigned int displayMode = GLUT_DOUBLE | GLUT_ALPHA | GLUT_DEPTH | GLUT_STENCIL;
@@ -520,8 +614,22 @@ int main(int argc, char *argv[])
     glutInitWindowPosition(300, 200);
     int window = glutCreateWindow(argv[0]);
 
+#ifdef _WIN32
     glload::LoadTest glLoadGood = glload::LoadFunctions();
     // ??check return value??
+#else
+    // core profile contexts need this or GLEW skips most of the 3.x/4.x entry points
+    glewExperimental = GL_TRUE;
+    GLenum glewStatus = glewInit();
+    glGetError();   // glewInit() can leave a harmless GL_INVALID_ENUM behind in core profile
+    if (glewStatus != GLEW_OK)
+    {
+        printf("glewInit() failed: %s\n", (const char *)glewGetErrorString(glewStatus));
+        return 1;
+    }
+    printf("OpenGL renderer: %s\n", (const char *)glGetString(GL_RENDERER));
+    printf("OpenGL version:  %s\n", (const char *)glGetString(GL_VERSION));
+#endif
 
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_CONTINUE_EXECUTION);
 
@@ -530,15 +638,31 @@ int main(int argc, char *argv[])
     // now (4-1-2017).
     int requiredMajorVersion = 4;
     int requiredMinorVersion = 5;
-    if (!glload::IsVersionGEQ(requiredMajorVersion, requiredMinorVersion))
+#ifdef _WIN32
+    int actualMajorVersion = glload::GetMajorVersion();
+    int actualMinorVersion = glload::GetMinorVersion();
+    bool versionGood = glload::IsVersionGEQ(requiredMajorVersion, requiredMinorVersion);
+#else
+    int actualMajorVersion = 0;
+    int actualMinorVersion = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &actualMajorVersion);
+    glGetIntegerv(GL_MINOR_VERSION, &actualMinorVersion);
+    bool versionGood = (actualMajorVersion > requiredMajorVersion) ||
+        (actualMajorVersion == requiredMajorVersion && actualMinorVersion >= requiredMinorVersion);
+#endif
+    if (!versionGood)
     {
         printf("Your OpenGL version is %i, %i. You must have at least OpenGL %d.%d to run this tutorial.\n",
-            glload::GetMajorVersion(), glload::GetMinorVersion(), requiredMajorVersion, requiredMinorVersion);
+            actualMajorVersion, actualMinorVersion, requiredMajorVersion, requiredMinorVersion);
         glutDestroyWindow(window);
         return 0;
     }
 
+#ifdef _WIN32
     if (glext_ARB_debug_output)
+#else
+    if (GLEW_ARB_debug_output || GLEW_KHR_debug)
+#endif
     {
         glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS_ARB);
         glDebugMessageCallback(DebugFunc, (void*)15);
