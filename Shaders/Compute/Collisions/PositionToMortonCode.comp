@@ -84,8 +84,8 @@ uint PositionToMortonCode(vec4 pos)
 
     // reduce to the range [0,1] on all axes
     pos.x = (pos.x - PARTICLE_REGION_MIN_X) * PARTICLE_REGION_INVERSE_RANGE_X;
-    pos.x = (pos.x - PARTICLE_REGION_MIN_Y) * PARTICLE_REGION_INVERSE_RANGE_Y;
-    pos.x = (pos.x - PARTICLE_REGION_MIN_Z) * PARTICLE_REGION_INVERSE_RANGE_Z;
+    pos.y = (pos.y - PARTICLE_REGION_MIN_Y) * PARTICLE_REGION_INVERSE_RANGE_Y;
+    pos.z = (pos.z - PARTICLE_REGION_MIN_Z) * PARTICLE_REGION_INVERSE_RANGE_Z;
 
     // create a 10bit integer for each coordinate
     // Note: I don't know if this clamping is necessary, but it is in the source code.  The 
@@ -95,9 +95,9 @@ uint PositionToMortonCode(vec4 pos)
     uint clampZ = uint(min(max(pos.z * 1024.0f, 0.0f), 1023.0f));
 
     // now expand to 30bit values apiece
-    unsigned int xx = ExpandBits(clampX);
-    unsigned int yy = ExpandBits(clampY);
-    unsigned int zz = ExpandBits(clampZ);
+    uint xx = ExpandBits(clampX);
+    uint yy = ExpandBits(clampY);
+    uint zz = ExpandBits(clampZ);
 
     // and interleave to make the final Morton Code
     return (xx * 4) + (yy * 2) + zz;

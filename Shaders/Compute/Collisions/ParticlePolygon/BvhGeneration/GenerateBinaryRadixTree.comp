@@ -50,7 +50,10 @@ int DetermineRange(int startNodeIndex, int direction)
     
     int maxPossibleLength = 2;
     int secondNodeIndex = startNodeIndex + (maxPossibleLength * direction);
-    while (LengthOfCommonPrefix(startNodeIndex, secondNodeIndex) > minimumCommonPrefixLength)
+    // Note: The (1 << 30) cap only matters if the keys are bad; it stops the doubling before it 
+    // overflows and loops forever.
+    while (LengthOfCommonPrefix(startNodeIndex, secondNodeIndex) > minimumCommonPrefixLength &&
+        maxPossibleLength < (1 << 30))
     {
         maxPossibleLength *= 2;
         secondNodeIndex = startNodeIndex + (maxPossibleLength * direction);

@@ -81,7 +81,7 @@ void main()
 
     // work with a local copy (fast memory), then write that to the buffer when finished
     int numPotentialCollisions = 0;
-    int collidablePolygonIndexes[MAX_NUM_POTENTIAL_COLLISIONS] = int[MAX_NUM_POTENTIAL_COLLISIONS](-1);
+    int collidablePolygonIndexes[MAX_NUM_POTENTIAL_COLLISIONS] = int[MAX_NUM_POTENTIAL_COLLISIONS](-1, -1, -1, -1, -1, -1, -1, -1);
 
     // because indices in the BVH nodes are all signed integers
     int thisLeafNodeIndex = int(threadIndex);
@@ -105,6 +105,9 @@ void main()
     }
 
     int currentPolygonNodeIndex = rootPolygonNodeIndex;
+    // Safety cap: in a valid tree each node is visited at most once, so more steps than there are 
+    // nodes means the tree is corrupt (a cycle).  Stop instead of hanging the GPU.
+    uint traversalSteps = 0;
     do
     {
         // check for overlap with node on the left
@@ -154,7 +157,7 @@ void main()
                 nodeStack[topOfStackIndex++] = rightChildIndex;
             }
         }
-    } while (currentPolygonNodeIndex != -1 && topOfStackIndex < MAX_STACK_SIZE);
+    } while (currentPolygonNodeIndex != -1 && topOfStackIndex < MAX_STACK_SIZE && ++traversalSteps < uCollidablePolygonBvhNodeBufferSize);
 
     // copy the local version to global memory
     // Note: GLSL is nice to treat arrays as objects.  It makes copying easier.

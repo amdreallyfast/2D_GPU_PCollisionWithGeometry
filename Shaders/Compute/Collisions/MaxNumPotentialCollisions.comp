@@ -4,4 +4,7 @@ Description:
     could be deterministic and hopefully the GLSL compiler will unroll the loop.
 Creator:    John Cox, 6/2017
 ------------------------------------------------------------------------------------------------*/
+// Note: If this changes, also change the "-1, -1, ..." array initializers in
+// DetectParticleParticleCollisions.comp and DetectParticlePolygonCollisions.comp (GLSL needs one
+// value per element).
 #define MAX_NUM_POTENTIAL_COLLISIONS 8
