@@ -15,7 +15,9 @@
 #include "Include/Geometry/MyVertex.h"
 #include "Include/Buffers/ParticleProperties.h"
 
+#include <algorithm>
 #include <chrono>
+#include <vector>
 #include <fstream>
 #include <iostream>
 using std::cout;
@@ -461,6 +463,53 @@ namespace ShaderControllers
         _programIdGenerateParticleVelocityVectorGeometry = shaderStorageRef.GetShaderProgram(shaderKey);
     }
     
+    /*--------------------------------------------------------------------------------------------
+    Description:
+        Debugging aid (main.cpp's --check-sort option).  Reads the sorted half of the 
+        ParticleSortingDataBuffer back to the CPU and checks what the BVH builder relies on: the 
+        keys are strictly increasing (sorted and unique), and the pre-sorted indexes are a 
+        permutation of 0..N-1 (the sort lost and duplicated nothing).  Call after 
+        DetectAndResolve(...).  Slow; it waits for the GPU.
+    Parameters: 
+        numOutOfOrder           Set to how many neighboring keys are not strictly increasing.
+        numDuplicateIndexes     Set to how many pre-sorted indexes are missing (each missing one 
+                                means another one appears twice).
+    Returns:    
+        True if both counts are 0.
+    Creator:    Claude, 12/2026
+    --------------------------------------------------------------------------------------------*/
+    bool ParticleParticleCollisions::CheckSortingData(unsigned int &numOutOfOrder, 
+        unsigned int &numDuplicateIndexes) const
+    {
+        glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+        std::vector<SortingData> sortingData(_numParticles);
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, _sortingDataSsbo.BufferId());
+        glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sortingData.size() * sizeof(SortingData), 
+            sortingData.data());
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        numOutOfOrder = 0;
+        for (size_t i = 1; i < sortingData.size(); i++)
+        {
+            if (sortingData[i]._sortingData <= sortingData[i - 1]._sortingData)
+            {
+                numOutOfOrder++;
+            }
+        }
+
+        std::vector<bool> seen(_numParticles, false);
+        for (const SortingData &item : sortingData)
+        {
+            if (item._preSortedIndex >= 0 && item._preSortedIndex < (int)_numParticles)
+            {
+                seen[item._preSortedIndex] = true;
+            }
+        }
+        numDuplicateIndexes = (unsigned int)std::count(seen.begin(), seen.end(), false);
+
+        return (numOutOfOrder == 0) && (numDuplicateIndexes == 0);
+    }
+
     /*--------------------------------------------------------------------------------------------
     Description:
         This method governs the shader dispatches that will result in sorting the ParticleBuffer 

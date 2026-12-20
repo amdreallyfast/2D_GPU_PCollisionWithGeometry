@@ -28,6 +28,7 @@ namespace ShaderControllers
         ~ParticleParticleCollisions();
 
         void DetectAndResolve(bool withProfiling, bool generateGeometry) const;
+        bool CheckSortingData(unsigned int &numOutOfOrder, unsigned int &numDuplicateIndexes) const;
         const VertexSsboBase &GetParticleVelocityVectorSsbo() const;
         const VertexSsboBase &GetParticleBoundingBoxSsbo() const;
 
