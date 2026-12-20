@@ -25,6 +25,7 @@ Options:
 - `--watchdog N` kills the program if no frame finishes for N seconds. It's on by default at 10
   seconds; `--watchdog 0` turns it off. This is the kill switch for GPU hangs.
 - `--seconds N` quits normally after N seconds.
+- `--check-sort` checks the GPU sort once a second and prints `sort check ... OK` or `BROKEN`.
 
 If the desktop freezes even so, see "Safety while testing on a real GPU" in `docs/TODO.md`.
 

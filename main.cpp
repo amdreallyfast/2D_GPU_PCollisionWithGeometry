@@ -109,6 +109,7 @@ std::string gScreenshotPath;
 // driver.  The iteration caps in the BVH shaders are what keep a bad tree from hanging the GPU in 
 // the first place.
 unsigned int gWatchdogSeconds = 10;
+bool gCheckSort = false;    // --check-sort: verify the GPU radix sort once a second
 unsigned int gMaxSeconds = 0;
 std::atomic<long long> gLastProgressMs(0);
 std::chrono::steady_clock::time_point gProgramStart = std::chrono::steady_clock::now();
@@ -421,6 +422,14 @@ void UpdateAllTheThings()
     bool withProfiling = false;
     bool generateGeometry = false;
     particleCollisions->DetectAndResolve(withProfiling, generateGeometry);
+    if (gCheckSort && (gFrameCount % 60 == 0))
+    {
+        unsigned int numOutOfOrder = 0;
+        unsigned int numDuplicates = 0;
+        bool sortOk = particleCollisions->CheckSortingData(numOutOfOrder, numDuplicates);
+        printf("sort check at frame %u: %s (keys out of order: %u, particles lost to duplicates: %u)\n",
+            gFrameCount, sortOk ? "OK" : "BROKEN", numOutOfOrder, numDuplicates);
+    }
     particleGeometryCollisions->DetectAndResolve(withProfiling);
 
 
@@ -677,6 +686,10 @@ int main(int argc, char *argv[])
         {
             gWatchdogSeconds = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
         }
+        else if (arg == "--check-sort")
+        {
+            gCheckSort = true;
+        }
         else if (arg == "--seconds" && argIndex + 1 < argc)
         {
             gMaxSeconds = (unsigned int)strtoul(argv[++argIndex], nullptr, 10);
@@ -684,7 +697,7 @@ int main(int argc, char *argv[])
         else
         {
             printf("Unknown argument '%s'\n", arg.c_str());
-            printf("Usage: %s [--frames N] [--screenshot FILE.ppm] [--watchdog SECONDS] [--seconds N]\n", argv[0]);
+            printf("Usage: %s [--frames N] [--screenshot FILE.ppm] [--watchdog SECONDS] [--seconds N] [--check-sort]\n", argv[0]);
             return 1;
         }
     }

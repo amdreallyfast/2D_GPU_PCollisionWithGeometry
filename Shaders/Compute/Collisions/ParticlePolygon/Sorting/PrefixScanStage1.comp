@@ -59,6 +59,13 @@ void main()
         indexMultiplierDueToDepth <<= 1;    // *=2
     }
 
+    // wait for the last pass of the loop to finish before reading its results
+    // Note: Without this, a thread could read fastTempArr[DATA_SIZE - 1] (the work group's total) 
+    // before thread 0 wrote it.  Wrong totals make the radix sort write some items twice and lose 
+    // others.  The software renderer runs threads in order, so it never showed there; this is the 
+    // likely cause of particles collapsing into a few dots on NVIDIA (December 2026).
+    barrier();
+
     // no out-of-bounds checking here because the prefix sum array's size is calculated to be a 
     // multiple of 2x the work group size
     AllCollidablePolygonPrefixSums[doubleThreadIndex] = fastTempArr[doubleLocalIndex];

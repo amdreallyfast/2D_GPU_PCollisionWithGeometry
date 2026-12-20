@@ -20,6 +20,10 @@ yet.
   over from earlier frames those paths turn into cycles within about 10 frames. With F4's caps,
   no loop in the BVH shaders can run forever any more, whatever the cause.
 
+- December 20, on the author's NVIDIA GeForce GTX 980 Ti (driver 580.196.07, Linux): no more
+  hang, ~60 fps, but the particles collapse into a single dot and the airfoil draws as a short
+  line (see F10).
+
 ## Safety while testing on a real GPU
 
 - The program now has a **watchdog** (on by default): if no frame finishes for 10 seconds it
@@ -133,6 +137,19 @@ worked but grouped particles badly, which makes the BVH less useful. Now normali
 - `unsigned int` is not a GLSL type (`PositionToMortonCode.comp`), now `uint`.
 - `texture2D` was removed from core GLSL (`Shaders/Render/FreeType.frag`), now `texture`.
 
+### F10. Missing barrier in the prefix scan (likely the "one dot" picture on NVIDIA)
+
+`PrefixScanStage1.comp` (particle and polygon versions) wrote its results right after the
+up-sweep loop without a final `barrier()`. The last pass of that loop is where thread 0 writes the
+work group's total, and thread 511 reads it immediately after, so on a real GPU it can read the
+value before it's written. Wrong totals make the radix sort write some items twice and drop
+others; after 32 passes the particles become copies of a few particles, and the airfoil's faces
+get duplicated the same way. Mesa's software renderer runs threads in order, so it never showed
+there. Fixed by adding the barrier. Not yet confirmed on the NVIDIA card.
+
+`--check-sort` now reads the sorted keys back once a second and prints whether they are sorted,
+unique and a full permutation. A deliberately broken scan is caught on the first check.
+
 ### Checked and fine
 
 - std430 layouts match the C++ structs (`Particle` is 64 bytes, `BvhNode` uses scalars only).
@@ -146,7 +163,8 @@ worked but grouped particles badly, which makes the BVH less useful. Now normali
 
 - [x] F1: remove the extra `+= threadIndex` in `GuaranteeSortingDataUniqueness.comp`
 - [x] Watchdog kill switch (`--watchdog`, `--seconds`)
-- [ ] Run on the real GPU again (`scripts/run.sh`); note GPU vendor and driver here
+- [x] Run on the real GPU again: no hang on GTX 980 Ti, but particles collapse (F10)
+- [ ] Confirm F10 on the GTX 980 Ti with `scripts/run.sh --check-sort`
 - [ ] Build and run on a current Windows PC (Debug | Win32) with `#define DEBUG` enabled; note GPU
       vendor and driver here
 - [x] F2: fix the array initializers
